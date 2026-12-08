@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!--
+SUPABASE (einmalig im SQL-Editor ausführen):
+create table progress(username text primary key, data jsonb, updated_at timestamptz default now());
+alter table progress enable row level security;
+create policy "open" on progress for all to anon using (true) with check (true);
+Dann unten SB_URL und SB_KEY (anon public key) eintragen.
+-->
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zell-Trainer</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#f5f7f4;--card:#fff;--tx:#1d2b22;--mu:#667;--ac:#2e7d4f;--ac2:#e8f3ec;--bd:#d9e0dc;--bad:#c0392b;--ok:#2e7d4f}
+@media(prefers-color-scheme:dark){:root{--bg:#141a16;--card:#1e2721;--tx:#e8efe9;--mu:#9aa8a0;--ac:#5cc287;--ac2:#243a2d;--bd:#33423a;--bad:#ff7b6b;--ok:#5cc287}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+h1{font-size:1.1rem;margin:0}nav{display:flex;flex-wrap:wrap;gap:6px}
+main{max-width:720px;margin:0 auto;padding:16px}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 14px}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.4}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.bar{height:12px;background:var(--ac2);border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+input{font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;width:100%;background:var(--bg);color:var(--tx)}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}.opt.sel{border-color:var(--ac);background:var(--ac2)}
+.opt.ok{border-color:var(--ok);background:var(--ac2)}.opt.no{border-color:var(--bad)}
+details{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;padding:10px 14px}
+details details{background:var(--bg)}summary{cursor:pointer;font-weight:600}
+.big{font-size:1.6rem;font-weight:700;text-align:center;margin:20px 0}.mu{color:var(--mu);font-size:.9rem}
+.ok{color:var(--ok)}.bad{color:var(--bad)}li{margin:3px 0}.opt:disabled.ok{opacity:1}
+</style></head><body>
+<header><h1>🔬 Zell-Trainer</h1><nav id="nav"></nav></header>
+<main id="app"></main>
+<script>
+const SB_URL="https://qgoqvbcflqgnaknovjog.supabase.co", SB_KEY="sb_publishable_Edd-HSGQMZQSGAg3UC3Hvg_9iYIWPsc"; // Supabase-Daten hier eintragen
+const O=[
+["Zellkern","Doppelmembran (Kernhülle) mit Kernporen, innen Chromatin (DNA) und Nucleolus","Speicherung und Steuerung der Erbinformation, im Nucleolus Bildung der Ribosomen-Untereinheiten"],
+["Ribosomen","Keine Membran, bestehen aus rRNA und Proteinen, frei oder am rauen ER","Proteinbiosynthese"],
+["Raues ER","Membransystem aus Schläuchen und Säckchen, außen mit Ribosomen besetzt","Synthese und Transport von Proteinen"],
+["Glattes ER","Membransystem ohne Ribosomen","Lipidsynthese, Entgiftung, Calcium-Speicher"],
+["Golgi-Apparat","Stapel flacher Membransäckchen (Dictyosomen), bildet Vesikel","Modifizieren, Sortieren und Verpacken von Stoffen"],
+["Mitochondrium","Doppelmembran, innere Membran gefaltet (Cristae), innen Matrix, eigene DNA","Zellatmung, Bildung von ATP (Kraftwerk der Zelle)"],
+["Chloroplast","Doppelmembran, innen Thylakoide in Stapeln (Grana) im Stroma, nur in Pflanzen und Algen","Fotosynthese: Bildung von Glucose aus CO₂ und Wasser mit Lichtenergie"],
+["Vakuole","Von einer Membran (Tonoplast) umgeben, mit Zellsaft gefüllt, in Pflanzen groß","Speicherung von Stoffen und Wasser, Turgor, Abbau von Abfallstoffen"],
+["Lysosom","Von einer Membran umgebenes Vesikel mit Verdauungsenzymen, v. a. in Tieren","Intrazelluläre Verdauung und Abbau von Stoffen"],
+["Zellmembran","Phospholipid-Doppelschicht mit eingelagerten Proteinen","Abgrenzung der Zelle, selektive Durchlässigkeit, Stofftransport"],
+["Zellwand","Außen um die Zellmembran, aus Cellulose (Pflanzen) oder Chitin (Pilze)","Stabilität, Formgebung und Schutz"],
+["Zytoskelett","Netz aus Proteinfasern im Zytoplasma, keine Membran","Zellform, Stabilität und Transport innerhalb der Zelle"]];
+const L=[
+["Lichtmikroskopie","<ul><li>Sichtbares Licht, Objektiv + Okular. Gesamtvergrößerung = Objektiv × Okular</li><li>Auflösungsvermögen ca. 0,2 µm (200 nm), begrenzt durch die Wellenlänge</li><li>Max. nützliche Vergrößerung ca. 1000–1500-fach</li><li>Lebende, dünne, durchsichtige Präparate möglich, Färbung z. B. mit Methylenblau</li><li>Sichtbar: Zellkern, Zellwand, Vakuole, Chloroplasten. Nicht sichtbar: Ribosomen, Membranaufbau</li><li>Größe = Bildgröße ÷ Vergrößerung. 1 mm = 1000 µm, 1 µm = 1000 nm</li></ul>"],
+["Elektronenmikroskopie","<ul><li>Elektronenstrahl statt Licht, Elektromagnete als Linsen, Vakuum</li><li>Auflösung ca. 0,1–1 nm, Vergrößerung über 1 000 000-fach</li><li><b>TEM</b>: durchstrahlt Ultradünnschnitte, zeigt das Innere (2D)</li><li><b>REM</b>: tastet die Oberfläche ab, 3D-Eindruck</li><li>Nachteile: Präparat tot, aufwendige Präparation, Artefakte, schwarz-weiß, teuer</li></ul>"],
+["Prokaryoten und Eukaryoten","<ul><li><b>Prokaryoten</b> (Bakterien, Archaeen): kein Zellkern, ringförmige DNA im Nucleoid, Plasmide, 70S-Ribosomen, 1–10 µm, Zellwand aus Murein, keine Organellen mit Membran, Zweiteilung</li><li><b>Eukaryoten</b> (Tiere, Pflanzen, Pilze, Protisten): echter Zellkern, lineare Chromosomen, 80S-Ribosomen, 10–100 µm, membranumgrenzte Organellen, Mitose und Meiose</li><li>Gemeinsam: Zellmembran, Zytoplasma, Ribosomen, DNA</li></ul>"],
+["Endosymbiontentheorie","<ul><li>Mitochondrien und Chloroplasten stammen von frei lebenden Prokaryoten, die eine Wirtszelle durch Phagocytose aufnahm und nicht verdaute</li><li>Erst aerobes Bakterium → Mitochondrium, später Cyanobakterium → Chloroplast</li><li><b>Belege</b>: Doppelmembran, eigene ringförmige DNA, eigene 70S-Ribosomen, Vermehrung durch Teilung, bakteriengroß</li></ul>"],
+["Zellinhaltsstoff Wasser","<ul><li>Dipol (gewinkelt, ca. 104,5°), Wasserstoffbrückenbindungen</li><li>Lösungsmittel (Hydrathüllen), Transport- und Reaktionsmedium</li><li>Hohe Wärmekapazität und Verdampfungswärme: Temperaturpuffer, Kühlung</li><li>Kohäsion und Adhäsion: Oberflächenspannung, Wassertransport in Pflanzen</li><li>Dichteanomalie: größte Dichte bei 4 °C, Eis schwimmt oben</li><li>Turgor: Wasser in der Vakuole stabilisiert Pflanzenzellen</li><li>Ähnliches löst sich in Ähnlichem: hydrophil (Salze, Zucker) löst sich in Wasser, hydrophob (Fette) nicht</li></ul>"]];
+const $=s=>document.querySelector(s),sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let U=localStorage.getItem("zt_u"),P={known:{},sort:{}},sb=null,v="home",S={};
+try{if(SB_URL&&SB_KEY&&window.supabase)sb=supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+async function load(){let d=null;if(sb){try{const r=await sb.from("progress").select("data").eq("username",U).maybeSingle();d=r.data&&r.data.data}catch(e){}}
+if(!d){try{d=JSON.parse(localStorage.getItem("zt_p_"+U))}catch(e){}}P=Object.assign({known:{},sort:{}},d||{})}
+async function save(){localStorage.setItem("zt_p_"+U,JSON.stringify(P));if(sb){try{await sb.from("progress").upsert({username:U,data:P,updated_at:new Date().toISOString()})}catch(e){}}}
+function go(x){v=x;S={};render()}
+function render(){$("#nav").innerHTML=U?`<button onclick="go('home')">Start</button><button onclick="go('cards')">Karten</button><button onclick="go('zu')">Zuordnen</button><button onclick="go('learn')">Nachschlagen</button><button onclick="out()">${esc(U)} ⎋</button>`:"";
+U?({home,cards,zu,learn})[v]():login()}
+function login(){$("#app").innerHTML=`<div class=c><h2>Willkommen</h2><p>Gib einen Benutzernamen ein. Neue Namen werden automatisch angelegt, ein Passwort gibt es nicht.</p><input id=u maxlength=30 placeholder="Benutzername" onkeydown="if(event.key=='Enter')doLogin()"><p></p><button class=p onclick="doLogin()">Los geht's</button><p class=mu>${sb?"Fortschritt wird online gespeichert.":"Supabase nicht eingerichtet: Fortschritt wird nur in diesem Browser gespeichert."}</p></div>`}
+async function doLogin(){const n=$("#u").value.trim().toLowerCase();if(n.length<3)return alert("Mindestens 3 Zeichen.");U=n;localStorage.setItem("zt_u",U);await load();await save();go("home")}
+function out(){U=null;localStorage.removeItem("zt_u");P={known:{},sort:{}};render()}
+const Z=[
+["TEM oder REM?",["TEM","REM"],[["Durchstrahlt ultradünne Schnitte",0],["Zeigt das Innere der Zelle",0],["Liefert ein flaches 2D-Bild",0],["Macht Membranen, Cristae und Ribosomen sichtbar",0],["Elektronen durchdringen das Präparat",0],["Tastet die Oberfläche ab",1],["Liefert ein räumlich wirkendes 3D-Bild",1],["Präparat wird mit Metall (z. B. Gold) bedampft",1],["Zeigt die Oberfläche von Pollen oder Insekten",1],["Elektronen werden von der Oberfläche zurückgestreut",1]]],
+["Lichtmikroskop oder Elektronenmikroskop?",["Lichtmikroskop","Elektronenmikroskop"],[["Auflösung ca. 200 nm",0],["Lebende Objekte beobachtbar",0],["Farbiges Bild",0],["Vergrößerung bis ca. 1500-fach",0],["Einfache, günstige Präparation",0],["Elektronenstrahl statt Licht",1],["Auflösung ca. 0,1–1 nm",1],["Präparat im Vakuum, daher tot",1],["Elektromagnete als Linsen",1],["Vergrößerung über 1 000 000-fach",1],["Schwarz-weiß-Bild",1]]],
+["Prokaryot oder Eukaryot?",["Prokaryot","Eukaryot"],[["Kein echter Zellkern",0],["Ringförmige DNA im Nucleoid",0],["Plasmide",0],["70S-Ribosomen",0],["Zellwand aus Murein",0],["Größe ca. 1–10 µm",0],["Vermehrung durch Zweiteilung",0],["Echter Zellkern mit Kernhülle",1],["Lineare Chromosomen",1],["80S-Ribosomen",1],["Membranumgrenzte Organellen",1],["Größe ca. 10–100 µm",1],["Tiere, Pflanzen und Pilze",1]]],
+["Pflanzenzelle, Tierzelle oder beide?",["Pflanze","Tier","Beide"],[["Chloroplasten",0],["Zellwand aus Cellulose",0],["Große Zentralvakuole",0],["Lysosomen",1],["Zentriolen",1],["Mitochondrien",2],["Zellkern",2],["Ribosomen",2],["Zellmembran",2],["Golgi-Apparat",2],["Raues ER",2]]],
+["Mitochondrium oder Chloroplast?",["Mitochondrium","Chloroplast"],[["Zellatmung",0],["Bildung von ATP",0],["Cristae",0],["Matrix",0],["Stammt von einem aeroben Bakterium",0],["Kommt in Tier- und Pflanzenzellen vor",0],["Fotosynthese",1],["Thylakoide und Grana",1],["Stroma",1],["Stammt von einem Cyanobakterium",1],["Nur in Pflanzen und Algen",1]]],
+["Wie viele Membranen?",["Doppelmembran","Eine Membran","Keine Membran"],[["Zellkern",0],["Mitochondrium",0],["Chloroplast",0],["Raues ER",1],["Golgi-Apparat",1],["Vakuole",1],["Lysosom",1],["Ribosomen",2],["Zytoskelett",2]]],
+["Hydrophil oder hydrophob?",["Hydrophil","Hydrophob"],[["Kochsalz",0],["Traubenzucker",0],["Ethanol",0],["Aminosäuren",0],["Speiseöl",1],["Fett",1],["Wachs",1],["Benzin",1]]]];
+function home(){const k=O.filter(o=>P.known[o[0]]).length,p=Math.round(k/O.length*100),sd=Object.keys(P.sort).length;
+$("#app").innerHTML=`<div class=c><h2>Hallo ${esc(U)}</h2><p>Karteikarten gewusst: <b>${k} von ${O.length}</b> (${p} %)</p><div class=bar><i style="width:${p}%"></i></div><p>Zuordnungs-Übungen geschafft: <b>${sd} von ${Z.length}</b></p><div class=bar><i style="width:${Math.round(sd/Z.length*100)}%"></i></div><p></p><div class=row><button class=p onclick="go('cards')">Karteikarten</button><button class=p onclick="go('zu')">Zuordnen</button><button onclick="go('learn')">Nachschlagen</button></div></div>`}
+function opts(i){return sh([i,...sh(O.map((_,j)=>j).filter(j=>j!=i)).slice(0,3)])}
+function cards(){if(!S.q){S.q=sh(O.map((_,i)=>i));S.n=S.q.length;S.t=null}
+if(!S.q.length){$("#app").innerHTML=`<div class=c><h2>🎉 Alle Karten gewusst!</h2><p>Du kannst jetzt alle Karten noch einmal durchgehen.</p><div class=row><button class=p onclick="S={};cards()">Alle nochmal durchgehen</button><button onclick="go('home')">Zur Startseite</button></div></div>`;return}
+if(!S.t){const i=S.q[0];S.t={i,bo:opts(i),fo:opts(i),b:null,f:null}}
+const t=S.t,d=t.b!==null&&t.f!==null,g=d&&t.b===t.i&&t.f===t.i;
+const bl=(f,arr,c)=>arr.map(j=>`<button class="opt ${t[c]!==null?(j===t.i?"ok":j===t[c]?"no":""):""}" onclick="pk('${c}',${j})">${O[j][f]}</button>`).join("");
+const fb=c=>t[c]===null?"":t[c]===t.i?'<span class=ok>✅ Richtig</span>':'<span class=bad>❌ Falsch</span>';
+$("#app").innerHTML=`<p class=mu>Noch offen: ${S.q.length} von ${S.n}</p><div class=c><div class=big>${O[t.i][0]}</div><b>Welcher Bau passt?</b> ${fb("b")}${bl(1,t.bo,"b")}<p></p><b>Welche Aufgabe passt?</b> ${fb("f")}${bl(2,t.fo,"f")}
+${d?`<p class=${g?"ok":"bad"}><b>${g?"Karte gewusst!":"Diese Karte kommt später nochmal."}</b></p><button class=p style="width:100%" onclick="nx()">Weiter</button>`:""}</div>`}
+function pk(c,j){if(S.t[c]!==null)return;S.t[c]=j;cards()}
+function nx(){const t=S.t,g=t.b===t.i&&t.f===t.i;S.q.shift();P.known[O[t.i][0]]=g;if(!g)S.q.push(t.i);S.t=null;save();cards()}
+function zs(i){S={k:i,o:sh(Z[i][2].map((_,j)=>j)),sel:null,ok:{},er:0,bad:null,msg:""};zu()}
+function zu(){if(S.k===undefined){$("#app").innerHTML=`<div class=c><h2>Zuordnen</h2><p class=mu>Klicke eine Aussage an und dann die passende Kategorie. Es sind immer alle Aussagen sichtbar.</p>${Z.map((z,i)=>`<button class=opt onclick="zs(${i})">${z[0]} ${P.sort[i]!==undefined?`<span class=ok>✓ beste Fehlerzahl: ${P.sort[i]}</span>`:""}</button>`).join("")}</div>`;return}
+const z=Z[S.k],n=Object.keys(S.ok).length,done=n==z[2].length;
+$("#app").innerHTML=`<div class=row><button onclick="go('zu')">← Übungen</button><span class=mu style="align-self:center">Richtig: ${n}/${z[2].length} · Fehler: ${S.er}</span></div><div class=c><b>${z[0]}</b><p></p>
+${done?`<p class=ok><b>🎉 Geschafft mit ${S.er} Fehlern!</b></p><button class=p onclick="zs(${S.k})">Nochmal</button>`:`<div class=row>${z[1].map((c,j)=>`<button class=p onclick="zc(${j})">${c}</button>`).join("")}</div><p>${S.msg}</p>`}
+${S.o.map(j=>{const ok=S.ok[j]!==undefined;return`<button class="opt ${ok?"ok":S.sel===j?"sel":S.bad===j?"no":""}" ${ok?"disabled":""} onclick="zp(${j})">${z[2][j][0]}${ok?` → <b>${z[1][S.ok[j]]}</b>`:""}</button>`}).join("")}</div>`}
+function zp(j){S.sel=j;S.msg="";zu()}
+function zc(c){if(S.sel===null){S.msg="Wähle zuerst eine Aussage aus.";return zu()}const j=S.sel;
+if(Z[S.k][2][j][1]===c){S.ok[j]=c;S.bad=null;S.msg="✅ Richtig"}else{S.er++;S.bad=j;S.msg="❌ Falsch, versuche es nochmal"}
+S.sel=null;if(Object.keys(S.ok).length==Z[S.k][2].length){const b=P.sort[S.k];P.sort[S.k]=b===undefined?S.er:Math.min(b,S.er);save()}zu()}
+function learn(){$("#app").innerHTML=`<details><summary>Zellorganellen</summary><p></p>${O.map(o=>`<details><summary>${o[0]}</summary><p><b>Bau:</b> ${o[1]}</p><p><b>Aufgabe:</b> ${o[2]}</p></details>`).join("")}</details>${L.map(l=>`<details><summary>${l[0]}</summary>${l[1]}</details>`).join("")}`}
+(async()=>{if(U)await load();render()})();
+</script></body></html>
